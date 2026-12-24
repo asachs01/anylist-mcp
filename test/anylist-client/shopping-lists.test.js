@@ -3,11 +3,9 @@
  */
 import { createConnectedClient, makeRunner, printSuiteResults } from './helpers.js';
 
-export async function runShoppingListsTests() {
+export async function runShoppingListsTests(client) {
   console.log('\n📋 Shopping Lists');
   const { test, results } = makeRunner();
-
-  const client = await createConnectedClient();
 
   await test('getLists returns array with name and uncheckedCount', async () => {
     const lists = client.getLists();
@@ -28,8 +26,9 @@ export async function runShoppingListsTests() {
   await test('connect with explicit list name switches to that list', async () => {
     const listName = process.env.ANYLIST_LIST_NAME;
     const fresh = await createConnectedClient(listName);
-    if (!fresh.targetList) throw new Error('Should have a targetList after connect');
-    if (fresh.targetList.name !== listName) throw new Error(`Expected "${listName}", got "${fresh.targetList.name}"`);
+    const list = await fresh.connect(listName);
+    if (!list) throw new Error('connect() should return the list');
+    if (list.name !== listName) throw new Error(`Expected "${listName}", got "${list.name}"`);
     await fresh.disconnect();
   });
 
@@ -62,7 +61,7 @@ export async function runShoppingListsTests() {
 
   await test('getFavoriteItems returns array', async () => {
     const listName = process.env.ANYLIST_LIST_NAME;
-    const items = await client.getFavoriteItems(listName);
+    const items = await client.getFavoriteItems(await client.connect(listName));
     if (!Array.isArray(items)) throw new Error('getFavoriteItems() should return an array');
     if (items.length > 0) {
       const item = items[0];
@@ -72,7 +71,7 @@ export async function runShoppingListsTests() {
 
   await test('getRecentItems returns array', async () => {
     const listName = process.env.ANYLIST_LIST_NAME;
-    const items = await client.getRecentItems(listName);
+    const items = await client.getRecentItems(await client.connect(listName));
     if (!Array.isArray(items)) throw new Error('getRecentItems() should return an array');
     if (items.length > 0) {
       const item = items[0];
@@ -80,6 +79,5 @@ export async function runShoppingListsTests() {
     }
   });
 
-  await client.disconnect();
   return printSuiteResults('Shopping Lists', results());
 }

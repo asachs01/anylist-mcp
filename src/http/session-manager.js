@@ -1,5 +1,8 @@
+import { createHash } from "node:crypto";
+import { mkdirSync } from "node:fs";
+import path from "node:path";
 import AnyListClient from "../anylist-client.js";
-import { getAnyListCredentials } from "./db.js";
+import { DATA_DIR, getAnyListCredentials } from "./db.js";
 
 const IDLE_TIMEOUT_MS =
   (parseInt(process.env.ANYLIST_SESSION_IDLE_MINUTES, 10) || 30) * 60 * 1000;
@@ -31,6 +34,7 @@ export async function getOrCreateSession(userId) {
     username: creds.username,
     password: creds.password,
     defaultListName: creds.defaultListName,
+    storageDir: anyListStorageDir(userId, creds.username),
   });
 
   const session = { client, timer: null };
@@ -41,21 +45,32 @@ export async function getOrCreateSession(userId) {
 }
 
 /**
+ * The directory for a user's tokens and saved account for one AnyList
+ * account, on the data volume so both survive restarts. anylist-js can't tell
+ * whose saved tokens it reads (it keys them by password only), so each AnyList
+ * account gets its own: a session never finds another account's there.
+ */
+export function anyListStorageDir(userId, email) {
+  const account = createHash("sha256").update(email.trim().toLowerCase()).digest("hex").slice(0, 16);
+  const dir = path.join(DATA_DIR, "anylist", userId, account);
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  return dir;
+}
+
+/**
  * Evict a user's session immediately (e.g. after credential change).
  */
 export function evictSession(userId) {
   const session = sessions.get(userId);
   if (session) {
     clearTimeout(session.timer);
-    session.client.teardown(); // close the AnyList websocket + heartbeat
     sessions.delete(userId);
+    // Close the AnyList websocket, otherwise it keeps refetching lists in the background.
+    session.client.disconnect().catch(() => {}); // disconnect() logs its own errors
   }
 }
 
 function resetIdleTimer(userId, session) {
   clearTimeout(session.timer);
-  session.timer = setTimeout(() => {
-    session.client.teardown(); // otherwise the websocket/heartbeat leaks forever
-    sessions.delete(userId);
-  }, IDLE_TIMEOUT_MS);
+  session.timer = setTimeout(() => evictSession(userId), IDLE_TIMEOUT_MS);
 }

@@ -46,10 +46,10 @@ The fastest way to get started is to download the latest `anylist-mcp.mcpb` from
 ```bash
 git clone --recurse-submodules https://github.com/bobby060/anylist-mcp.git
 cd anylist-mcp
-npm install
+make install
 ```
 
-Add to your MCP config (`~/.claude/claude_desktop_config.json` or equivalent):
+Add to your MCP config (Claude Desktop: `~/Library/Application Support/Claude/claude_desktop_config.json` on macOS, `%APPDATA%\Claude\claude_desktop_config.json` on Windows; Claude Code: `.mcp.json` or `claude mcp add`):
 
 ```json
 {
@@ -89,9 +89,12 @@ mkdir -p config
 cp allowed-emails.example.txt config/allowed-emails.txt   # add your email
 
 # Start server + Cloudflare quick tunnel
-docker compose --profile cloudflare-temp up --build
+make dev
 # Watch logs for the trycloudflare.com URL, then add it as an MCP server in Claude Settings/Connectors
 ```
+
+**Allowed Hosts**
+Initial allowed redirect hosts for login are "claude.ai", "claude.com", "localhost", "127.0.0.1". To add more, set `ALLOWED_REDIRECT_HOSTS` (comma-separated) in your .env file.
 
 ---
 
@@ -102,8 +105,8 @@ Some MCP clients — like Home Assistant — require a pre-registered `client_id
 **Prerequisites:** the HTTP server must already be running and you must have an account on it.
 
 ```bash
-# Run inside the Docker container (the server must be up)
-docker compose exec anylist-mcp node scripts/create-client.js you@example.com "Home Assistant"
+# The server must be running (make dev or make prod)
+make create-client EMAIL=you@example.com NAME="Home Assistant"
 ```
 
 This prints a `client_id` and `client_secret`. **Save the secret immediately** — it is hashed in the database and cannot be retrieved later.
@@ -121,27 +124,25 @@ See **[docs/home-assistant.md](docs/home-assistant.md)** for step-by-step Home A
 ## Development
 
 ```bash
-# Unit tests (mocked, no credentials needed)
-npm test
-
-# Integration tests (requires .env with real credentials)
-npm run test:integration
-
-# Inspect with the MCP inspector
-npx @modelcontextprotocol/inspector node src/server.js
+make test                # unit tests (no credentials needed)
+make test-integration    # integration tests (requires .env with real credentials)
+make inspect             # launch the MCP inspector
 ```
+
+Before opening a pull request, read **[CONTRIBUTING.md](CONTRIBUTING.md)** — new
+features and bug fixes must ship with unit tests, plus integration tests for
+anything that touches the AnyList API.
 
 ### Building the desktop extension
 
 ```bash
-npm run pack   # produces anylist-mcp.mcpb
+make pack   # produces anylist-mcp.mcpb
 ```
 
 ---
 
 ## Roadmap
 
-- **Google OAuth** — allow users to sign in to the HTTP MCP server with their Google account instead of a separate password.
 - **Web gui-based workflow for created oauth client credentials**
 ---
 
@@ -149,4 +150,4 @@ npm run pack   # produces anylist-mcp.mcpb
 
 AnyList API from a fork of [anylist](https://github.com/codetheweb/anylist) by @codetheweb.
 
-Contributions welcome — feel free to open issues and pull requests.
+Contributions welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
