@@ -3,14 +3,16 @@ services:
     build: .
     restart: unless-stopped
     ports:
-      - "${PORT:-3000}:3000"
+      # Bound to localhost: only a tunnel on this host (Tailscale Funnel,
+      # cloudflared) can reach it, not other devices on the LAN.
+      - "127.0.0.1:${PORT:-3000}:3000"
     environment:
       BASE_URL: ${BASE_URL:-}
       SERVER_SECRET_KEY: ${SERVER_SECRET_KEY}
       SESSION_SECRET: ${SESSION_SECRET}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
-      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       ANYLIST_SESSION_IDLE_MINUTES: ${ANYLIST_SESSION_IDLE_MINUTES:-30}
+      ALLOWED_REDIRECT_HOSTS: ${ALLOWED_REDIRECT_HOSTS:-}
       ALLOWED_EMAILS_FILE: /config/allowed-emails.txt
       NODE_ENV: production
     volumes:
@@ -21,7 +23,7 @@ services:
 
   # ── Dev tunnel (quick tunnel, no account needed) ───────────────────────────
   # URL is printed to logs and changes every restart.
-  # Usage: docker compose --profile dev up --build
+  # Usage: make dev (docker compose --profile cloudflare-temp up --build -d)
   cloudflared-temp:
     profiles: [cloudflare-temp]
     image: cloudflare/cloudflared:latest
@@ -33,7 +35,7 @@ services:
 
   # ── Prod tunnel (named tunnel, requires CLOUDFLARE_TUNNEL_TOKEN) ───────────
   # Stable URL on your own domain. Set CLOUDFLARE_TUNNEL_TOKEN in .env.
-  # Usage: docker compose --profile prod up
+  # Usage: make prod (docker compose --profile cloudflare-named up -d)
   cloudflared-named:
     profiles: [cloudflare-named]
     image: cloudflare/cloudflared:latest
